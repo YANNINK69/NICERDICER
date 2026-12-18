@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Motivwürfel">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Motivwürfel Pixel</title>
+<meta name="claude:search" content="Pixel-Art-Zufallsgenerator mit Türkis, Violett und Bordeaux für Tattoo-Motivideen im Dark-Fantasy-Traditional-Stil mit großem W20-Würfel. Würfelt Motiv, zweites Element, Format, Farbe und Twist, lässt Felder festhalten, merkt Favoriten und schlägt ein Flash-Sheet mit sechs Motiven vor. Wirkt wie ein Retro-Rollenspiel.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: eine Spalte wie ein Retro-Rollenspiel. Oben Titel mit Totenkopf-Sprite, dann der W20 als Bühne, darunter der Ergebnis-Dialog, Aktionen, Idee, Sheet und Gemerkt. Eine feste 8-Farben-Palette, alle Rahmen mit Pixel-Ecken. Bewusst nur ein dunkles Thema. */
+:root {
+  --ink: #151a2e; --ink2: #1a2038; --panel: #2f2457; --panel2: #3f3270; --stone: #62657a; --frame: #9a9ca4;
+  --bone: #cdeee8; --dim: #9aa6c8; --red: #7d2a55; --red-d: #45152f; --red-l: #a8467a;
+  --teal: #4ff0d8; --green: #7ae8d3;
+  --px: 'Press Start 2P', 'Courier New', monospace;
+  --txt: 'VT323', 'Courier New', monospace;
+  color-scheme: dark;
+}
+html { background: var(--ink); }
+body {
+  margin: 0;
+  background: conic-gradient(var(--ink) 25%, var(--ink2) 0 50%, var(--ink) 0 75%, var(--ink2) 0) 0 0 / 8px 8px, var(--ink);
+  color: var(--bone);
+  font-family: var(--txt);
+  font-size: 24px;
+  line-height: 1.1;
+  padding-top: max(18px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(32px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 640px; margin: 0 auto; display: grid; gap: 22px; }
+.wrap > * { min-width: 0; }
+canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+
+/* Pixel-Rahmen: Ecken fehlen, Kanten haben 4px Fase */
+.panel, .btn, .sheet button, .favs .load, .favs .del, .fix {
+  position: relative;
+  margin: 4px;
+  background: var(--bg-c, var(--panel));
+  color: var(--bone);
+  border: 0;
+  box-shadow:
+    inset -4px -4px 0 0 var(--shade, #151a2e), inset 4px 4px 0 0 var(--hi, var(--panel2)),
+    0 -4px 0 0 var(--edge, var(--stone)), 0 4px 0 0 var(--edge, var(--stone)),
+    -4px 0 0 0 var(--edge, var(--stone)), 4px 0 0 0 var(--edge, var(--stone));
+}
+.btn:active, .sheet button:active, .favs .load:active, .favs .del:active, .fix:active {
+  transform: translateY(4px);
+  box-shadow:
+    inset 4px 4px 0 0 var(--shade, #151a2e), inset -4px -4px 0 0 var(--hi, var(--panel2)),
+    0 -4px 0 0 var(--edge, var(--stone)), 0 4px 0 0 var(--edge, var(--stone)),
+    -4px 0 0 0 var(--edge, var(--stone)), 4px 0 0 0 var(--edge, var(--stone));
+}
+button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 4px solid var(--teal); outline-offset: 6px; }
+
+header { display: grid; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 16px; }
+h1 {
+  font-family: var(--px); font-weight: 400; margin: 0; font-size: clamp(15px, 5.3vw, 24px);
+  line-height: 1.5; color: var(--bone); text-shadow: 3px 3px 0 var(--red);
+}
+.edition { font-size: 26px; color: var(--teal); margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--px); font-size: 8px; letter-spacing: .08em; text-transform: uppercase; padding: 6px 8px 5px; }
+.chip.c1 { background: var(--bone); color: var(--ink); }
+.chip.c2 { background: var(--teal); color: var(--ink); }
+.chip.c3 { background: var(--red-l); color: var(--bone); }
+.intro { margin: 0; color: var(--dim); font-size: 24px; max-width: 34ch; }
+
+.stage { display: grid; justify-items: center; gap: 12px; padding: 22px 12px 16px; --edge: var(--frame); }
+.die-btn { background: none; border: 0; padding: 0; box-shadow: none; margin: 0; }
+.die-btn:active { transform: none; box-shadow: none; }
+#die { width: 168px; height: 168px; }
+.rolling #die { animation: shake .28s steps(1) infinite; }
+@keyframes shake {
+  0% { transform: translate(0, 0); } 25% { transform: translate(-8px, -8px); }
+  50% { transform: translate(8px, 0); } 75% { transform: translate(-8px, -16px); }
+}
+@media (prefers-reduced-motion: reduce) { .rolling #die { animation: none; } }
+.tap { font-family: var(--px); font-size: 8px; color: var(--dim); margin: 0; letter-spacing: .06em; text-transform: uppercase; }
+
+.btn {
+  font-family: var(--px); font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
+  min-height: 56px; padding: 12px 8px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--teal);
+  --bg-c: var(--red); --hi: var(--red-l); --shade: var(--red-d); --edge: var(--frame);
+}
+.btn.primary {
+  width: calc(100% - 8px); font-size: 16px; min-height: 68px; text-shadow: 2px 2px 0 var(--ink);
+  --bg-c: var(--red); --hi: var(--red-l); --shade: var(--red-d); --edge: var(--teal);
+}
+.btn.saved { --bg-c: var(--teal); --hi: #9ffaed; --shade: #2b8f86; color: var(--ink); }
+.btn[aria-disabled="true"] { opacity: .75; }
+.actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+
+.card { --edge: var(--frame); }
+.row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center;
+  padding: 14px 18px; border-top: 4px solid var(--panel2);
+}
+.row:first-child { border-top: 0; }
+.label { font-family: var(--px); font-size: 8px; letter-spacing: .08em; color: var(--teal); text-transform: uppercase; }
+.value { font-size: 28px; line-height: 1.05; overflow-wrap: anywhere; grid-column: 1; }
+.row.lead .value {
+  font-family: var(--px); font-size: clamp(12px, 3.9vw, 15px); line-height: 1.7; text-shadow: 2px 2px 0 var(--red);
+}
+.fix {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 48px; height: 48px;
+  display: grid; place-items: center; padding: 0; --bg-c: var(--panel2); --hi: var(--stone);
+}
+.fix[aria-pressed="true"] { --bg-c: var(--teal); --hi: #9ffaed; --shade: #2b8f86; --edge: var(--frame); }
+
+.status { margin: 0; min-height: 1.1em; color: var(--green); font-size: 24px; }
+#copybox {
+  width: 100%; box-sizing: border-box; min-height: 8em; font-family: var(--txt); font-size: 24px;
+  background: var(--panel); color: var(--bone); border: 4px solid var(--stone); padding: 10px;
+}
+
+.idea { padding: 16px 18px; }
+.idea p { margin: 8px 0 0; font-size: 26px; line-height: 1.12; }
+
+h2 { font-family: var(--px); font-weight: 400; font-size: 13px; line-height: 1.5; margin: 0; text-shadow: 2px 2px 0 var(--red); text-transform: uppercase; }
+.hint { margin: 4px 0 0; color: var(--dim); font-size: 22px; }
+.sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; margin: 14px 0 0; }
+.sheet button { text-align: left; padding: 12px 14px; display: grid; gap: 4px; min-width: 0; }
+.sheet .m { font-size: 26px; line-height: 1.05; overflow-wrap: anywhere; }
+.sheet .s { font-size: 22px; line-height: 1.05; color: var(--dim); overflow-wrap: anywhere; }
+.sheet-actions { margin-top: 14px; }
+.sheet-actions .btn { width: calc(100% - 8px); }
+
+.favs { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
+.favs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: stretch; }
+.favs .load { text-align: left; padding: 12px 14px; min-width: 0; }
+.favs .load b { display: block; font-weight: 400; font-size: 26px; line-height: 1.05; overflow-wrap: anywhere; }
+.favs .load span { font-size: 22px; line-height: 1.05; color: var(--dim); overflow-wrap: anywhere; }
+.favs .del { font-family: var(--px); font-size: 14px; min-width: 52px; }
+.empty { margin: 12px 0 0; color: var(--dim); }
+.foot { margin: 0; color: var(--dim); font-size: 22px; }
+.gem { position: absolute; pointer-events: none; }
+.gem.tl { top: 10px; left: 10px; } .gem.tr { top: 10px; right: 10px; }
+.gem.bl { bottom: 10px; left: 10px; } .gem.br { bottom: 10px; right: 10px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <canvas id="skull" aria-hidden="true"></canvas>
+      <div>
+        <h1>Motiv-Würfel</h1>
+        <p class="edition">Dark Fantasy Edition</p>
+      </div>
+    </div>
+    <div class="chips"><span class="chip c1">Black</span><span class="chip c2">Bright</span><span class="chip c3">Bold</span></div>
+    <p class="intro">Würfle Motive für Flash und Wanna-Do. Tippe auf das Schloss, um ein Feld zu behalten.</p>
+  </header>
+
+  <section class="panel stage" id="stage" aria-label="Würfel">
+    <canvas class="gem tl" aria-hidden="true"></canvas><canvas class="gem tr" aria-hidden="true"></canvas><canvas class="gem bl" aria-hidden="true"></canvas><canvas class="gem br" aria-hidden="true"></canvas>
+    <button class="die-btn" id="die-btn" type="button" aria-label="Würfeln"><canvas id="die"></canvas></button>
+    <p class="tap">Tippe auf den Würfel</p>
+  </section>
+
+  <button class="btn primary" id="roll" type="button">Würfeln!</button>
+
+  <section aria-label="Aktuelles Motiv"><div class="panel card" id="card"></div></section>
+
+  <section class="actions" aria-label="Aktionen">
+    <button class="btn" id="save" type="button"><canvas id="heart" aria-hidden="true"></canvas><span id="save-txt">Merken</span></button>
+    <button class="btn" id="copy" type="button">Kopieren</button>
+    <button class="btn" id="sheet-btn" type="button">Sheet</button>
+  </section>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <textarea id="copybox" readonly hidden aria-label="Text zum Kopieren"></textarea>
+
+  <section class="panel idea" aria-label="Content-Idee">
+    <span class="label">Content-Idee</span>
+    <p id="idea"></p>
+  </section>
+
+  <section id="sheet-section" aria-label="Sheet-Vorschlag" hidden>
+    <h2>Sheet-Vorschlag</h2>
+    <p class="hint">Tippe ein Motiv an, um es oben zu laden.</p>
+    <div class="sheet" id="sheet"></div>
+    <div class="sheet-actions"><button class="btn" id="sheet-copy" type="button">Sheet kopieren</button></div>
+  </section>
+
+  <section aria-label="Gemerkte Motive">
+    <h2>Gemerkt</h2>
+    <p class="hint">Bleibt auf diesem Gerät gespeichert.</p>
+    <ul class="favs" id="favs"></ul>
+    <p class="empty" id="favs-empty">Noch nichts gemerkt. Tippe bei einem Wurf auf Merken.</p>
+  </section>
+
+  <p class="foot">Das sind Ideen als Startpunkt. Linien und Formen zeichnest du selbst.</p>
+</div>
+
+<script>
+(function () {
+  var KEYS = ['main', 'second', 'format', 'color', 'twist'];
+  var LABELS = { main: 'Motiv', second: 'Dazu', format: 'Format', color: 'Farbe', twist: 'Twist' };
+  var DATA = {
+    main: [
+      'Zauberer-Totenkopf mit Spitzhut', 'Rabe auf Totenschädel', 'Hexenkessel mit Blasen und Totenkopf',
+      'Kristallkugel mit offenem Auge', 'Skelett-Ritter mit Schild', 'Wolfskopf mit Mondsichel',
+      'Drache, der sich um ein Schwert windet', 'Gargoyle auf dem Sockel', 'Oni-Maske mit Hörnern',
+      'Hirschschädel mit Geweih', 'Sensenmann mit Stundenglas', 'Eule vor der Mondscheibe',
+      'Schlüssel mit Totenkopf-Griff', 'Giftflasche mit Totenkopf-Etikett', 'Nekromanten-Hand mit Kerze',
+      'Hexenhütte auf Hühnerbeinen', 'Mimic-Truhe mit Zähnen', 'Mehräugiges Schwebemonster',
+      'D20 mit Totenkopf auf der 20', 'Werwolf, der den Mond anheult', 'Ritterhelm mit Visier und Federbusch',
+      'Krake, die ein Segelschiff greift', 'Totenkopffalter mit offenen Flügeln', 'Kröte mit Pilzhut',
+      'Schlangenstab mit Edelstein', 'Dolch durch ein Herz mit Dornen', 'Grabstein mit Fledermäusen',
+      'Basilisk mit Hahnenkamm', 'Kapuzenfigur mit Bogen', 'Wächterstatue mit leuchtenden Augen',
+      'Vampir-Fledermaus mit Fangzähnen', 'Laterne im Nebel', 'Phönix-Schädel aus Flammen'
+    ],
+    second: [
+      'Rosen mit Dornen', 'Flammen', 'Schlangen', 'Mondphasen-Kranz', 'Sterne und Funken', 'Ketten',
+      'Spinnennetz', 'Pilze und Farn', 'Efeu-Ranken', 'Kerzen', 'Gekreuzte Knochen', 'Japanische Wolken',
+      'Blitze', 'Nebelschwaden', 'Pfingstrosen', 'Runenkreis', 'Eichenlaub', 'Dolche im Hintergrund', 'Fledermäuse'
+    ],
+    format: ['Freistehend', 'Tarotkarte', 'Medaillon', 'Wappen mit Banner', 'Ornament-Rahmen', 'Gotischer Fensterbogen'],
+    color: ['Nur Schwarz', 'Schwarz mit Rot', 'Schwarz mit Gelb', 'Schwarz mit Grün', 'Volle Traditional-Farbe', 'Schwarz, Rot und Gelb'],
+    twist: [
+      'Dicke Outline, Hintergrund solid schwarz', 'Whip Shading für Tiefe', 'Negativraum für die Highlights',
+      'Schatten als Silhouette dahinter', 'Symmetrisch gespiegelt', 'Ein Detail in Farbe, Rest schwarz',
+      'Leuchtende Augen durch ausgesparte Flächen', 'Rahmen aus Punkten als Dotwork-Akzent'
+    ]
+  };
+
+  var reduce = false;
+  try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+  /* ---------- Pixel-Sprites ---------- */
+  function sprite(cv, rows, pal, scale) {
+    var h = rows.length, w = rows[0].length;
+    cv.width = w; cv.height = h;
+    cv.style.width = (w * scale) + 'px'; cv.style.height = (h * scale) + 'px';
+    var ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var c = pal[rows[y].charAt(x)];
+      if (c) { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); }
+    }
+  }
+  var SKULL = [
+    '..bbbbb..', '.bbbbbbb.', 'bbbbbbbbb', 'bkkbbbkkb', 'bkkbbbkkb', 'bbbbkbbbb', '.bbbbbbb.', '.bkbkbkb.', '..bbbbb..'
+  ];
+  var HEART_FULL = ['.rr.rr.', 'rrrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'];
+  var HEART_OUT = ['.bb.bb.', 'b..b..b', 'b.....b', '.b...b.', '..b.b..', '...b...'];
+  var LOCK_CLOSED = ['..bbb..', '.b...b.', '.b...b.', 'bbbbbbb', 'bbbkbbb', 'bbbkbbb', 'bbbbbbb'];
+  var LOCK_OPEN = ['..bbb..', '.b.....', '.b.....', 'bbbbbbb', 'bbbkbbb', 'bbbkbbb', 'bbbbbbb'];
+  var GEM = ['..kkk..', '.kcwck.', 'kcwcggk', 'kccgggk', 'kcggggk', '.kgggk.', '..kkk..'];
+  var BONE = '#cdeee8', INK = '#151a2e', YEL = '#4ff0d8', RED = '#d0568a';
+
+  /* ---------- W20 ---------- */
+  var HEX = [[12, 1], [21, 6], [21, 18], [12, 23], [3, 18], [3, 6]];
+  var TRI = [[12, 4], [20, 18], [4, 18]];
+  var CONN = [[12, 4, 3, 6], [12, 4, 21, 6], [20, 18, 21, 6], [20, 18, 12, 23], [4, 18, 3, 6], [4, 18, 12, 23]];
+  var DIG = {
+    0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'],
+    2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'],
+    4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'],
+    6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '010', '010', '010'],
+    8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111']
+  };
+  function inPoly(px, py, poly) {
+    var c = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) c = !c;
+    }
+    return c;
+  }
+  function line(g, x0, y0, x1, y1, c) {
+    var dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1, err = dx + dy;
+    for (;;) {
+      g[y0][x0] = c;
+      if (x0 === x1 && y0 === y1) break;
+      var e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+  }
+  function dieGrid(num) {
+    var g = [], x, y, i;
+    for (y = 0; y < 24; y++) { g[y] = []; for (x = 0; x < 24; x++) g[y][x] = null; }
+    for (y = 0; y < 24; y++) for (x = 0; x < 24; x++) {
+      if (inPoly(x + .5, y + .5, HEX)) {
+        g[y][x] = (x > 12 && y > 11 && (x + y) % 2 === 0) ? '#3a1228' : '#5c1f40';
+        if (inPoly(x + .5, y + .5, TRI)) g[y][x] = '#8f3866';
+      }
+    }
+    for (i = 0; i < CONN.length; i++) line(g, CONN[i][0], CONN[i][1], CONN[i][2], CONN[i][3], '#3a1228');
+    for (i = 0; i < 3; i++) line(g, TRI[i][0], TRI[i][1], TRI[(i + 1) % 3][0], TRI[(i + 1) % 3][1], '#3a1228');
+    for (i = 0; i < 6; i++) line(g, HEX[i][0], HEX[i][1], HEX[(i + 1) % 6][0], HEX[(i + 1) % 6][1], BONE);
+    g[8][6] = YEL; g[7][7] = YEL; g[7][6] = YEL; g[9][5] = YEL;
+    var s = String(num), w = s.length * 4 - 1, x0 = 12 - Math.floor(w / 2);
+    for (i = 0; i < s.length; i++) {
+      var d = DIG[s.charAt(i)];
+      for (y = 0; y < 5; y++) for (x = 0; x < 3; x++) if (d[y].charAt(x) === '1') g[12 + y][x0 + i * 4 + x] = '#4ff0d8';
+    }
+    return g;
+  }
+  function drawDie(num) {
+    var cv = $('die'), g = dieGrid(num), ctx;
+    cv.width = 24; cv.height = 24;
+    ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, 24, 24);
+    for (var y = 0; y < 24; y++) for (var x = 0; x < 24; x++) {
+      if (g[y][x]) { ctx.fillStyle = g[y][x]; ctx.fillRect(x, y, 1, 1); }
+    }
+  }
+
+  /* ---------- Zustand ---------- */
+  var cur = {
+    main: 'Rabe auf Totenschädel', second: 'Mondphasen-Kranz', format: 'Tarotkarte',
+    color: 'Schwarz mit Rot', twist: 'Dicke Outline, Hintergrund solid schwarz'
+  };
+  var locks = {};
+  var rolling = false;
+  var sheetItems = [];
+  var favs = [];
+  var statusTimer = null;
+  var idea = '';
+
+  function $(id) { return document.getElementById(id); }
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function pick(arr, not) {
+    if (arr.length < 2) return arr[0];
+    var v;
+    do { v = arr[rnd(arr.length)]; } while (v === not);
+    return v;
+  }
+
+  var IDEAS = [
+    function (c) { return 'Reel, 10 bis 15 Sekunden: Zeichnen in Zeitlupe. Das fertige Motiv „' + c.main + '“ steht in den ersten 2 Sekunden im Bild, danach siehst du, wie die Linien entstehen.'; },
+    function (c) { return 'Story-Umfrage: „' + c.main + '“ oder „' + pick(DATA.main, c.main) + '“? Das Motiv mit den meisten Stimmen kommt aufs nächste Wanna-Do-Sheet.'; },
+    function (c) { return 'Karussell: Skizze, Outline, Farbe. Auf dem letzten Bild steht „Nur 1× zu haben, schreib mir per DM“.'; },
+    function (c) { return 'Reel: Close-up der Outline in Zeitlupe. Text im Bild: „' + c.main + '“. Am Ende die Frage, wohin die Leute es setzen würden.'; },
+    function (c) { return 'Story: Zwei Linienvarianten von „' + c.main + '“ zeigen und per Sticker abstimmen lassen.'; },
+    function (c) { return 'Foto: Flash auf Papier mit einer Detailaufnahme der Linien. In die Caption kommt, welche Tage noch frei sind.'; }
+  ];
+  function newIdea() { idea = IDEAS[rnd(IDEAS.length)](cur); }
+
+  function drawFix(k) {
+    var cv = $('lk-' + k);
+    var on = !!locks[k];
+    sprite(cv, on ? LOCK_CLOSED : LOCK_OPEN, { b: on ? INK : BONE, k: on ? YEL : INK }, 4);
+  }
+
+  function buildCard() {
+    var card = $('card');
+    card.innerHTML = '';
+    KEYS.forEach(function (k) {
+      var row = document.createElement('div');
+      row.className = 'row' + (k === 'main' ? ' lead' : '');
+      var lab = document.createElement('span'); lab.className = 'label'; lab.textContent = LABELS[k];
+      var val = document.createElement('span'); val.className = 'value'; val.id = 'v-' + k;
+      var fix = document.createElement('button'); fix.type = 'button'; fix.className = 'fix'; fix.id = 'f-' + k;
+      fix.setAttribute('aria-pressed', 'false');
+      fix.setAttribute('aria-label', LABELS[k] + ' festhalten');
+      var cv = document.createElement('canvas'); cv.id = 'lk-' + k; cv.setAttribute('aria-hidden', 'true');
+      fix.appendChild(cv);
+      fix.addEventListener('click', function () {
+        locks[k] = !locks[k];
+        fix.setAttribute('aria-pressed', locks[k] ? 'true' : 'false');
+        drawFix(k);
+      });
+      row.appendChild(lab); row.appendChild(val); row.appendChild(fix);
+      card.appendChild(row);
+      drawFix(k);
+    });
+  }
+  function showValues(v) { KEYS.forEach(function (k) { $('v-' + k).textContent = v[k]; }); }
+  function render() {
+    showValues(cur);
+    $('idea').textContent = idea;
+    updateSaveButton();
+  }
+
+  function setStatus(msg) {
+    $('status').textContent = msg;
+    clearTimeout(statusTimer);
+    if (msg) statusTimer = setTimeout(function () { $('status').textContent = ''; }, 3500);
+  }
+
+  function roll() {
+    if (rolling) return;
+    rolling = true;
+    $('roll').setAttribute('aria-disabled', 'true');
+    $('copybox').hidden = true;
+    var finals = {};
+    KEYS.forEach(function (k) { finals[k] = locks[k] ? cur[k] : pick(DATA[k], cur[k]); });
+    var face = 1 + rnd(20);
+    function done() {
+      cur = finals;
+      newIdea();
+      render();
+      drawDie(face);
+      $('stage').classList.remove('rolling');
+      rolling = false;
+      $('roll').removeAttribute('aria-disabled');
+    }
+    if (reduce) { done(); return; }
+    $('stage').classList.add('rolling');
+    var step = 0, view = {};
+    KEYS.forEach(function (k) { view[k] = cur[k]; });
+    var iv = setInterval(function () {
+      step++;
+      KEYS.forEach(function (k, i) {
+        if (locks[k]) { view[k] = cur[k]; return; }
+        view[k] = step >= 4 + i ? finals[k] : pick(DATA[k]);
+      });
+      showValues(view);
+      drawDie(1 + rnd(20));
+      if (step >= 4 + KEYS.length) { clearInterval(iv); done(); }
+    }, 90);
+  }
+
+  function lines(c) {
+    return 'Motiv: ' + c.main + '\nDazu: ' + c.second + '\nFormat: ' + c.format + '\nFarbe: ' + c.color + '\nTwist: ' + c.twist;
+  }
+
+  function copyText(text) {
+    var fallback = function () {
+      var box = $('copybox');
+      box.value = text; box.hidden = false; box.focus(); box.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      setStatus(ok ? 'Kopiert.' : 'Text unten markiert. Kopiere ihn von Hand.');
+    };
+    try {
+      navigator.clipboard.writeText(text).then(function () { setStatus('Kopiert.'); }, fallback);
+    } catch (e) { fallback(); }
+  }
+
+  /* ---------- Favoriten ---------- */
+  function loadFavs() {
+    try { var raw = localStorage.getItem('motivwuerfel-pixel-favs'); if (raw) favs = JSON.parse(raw) || []; } catch (e) { favs = []; }
+  }
+  function storeFavs() {
+    try { localStorage.setItem('motivwuerfel-pixel-favs', JSON.stringify(favs)); } catch (e) {}
+  }
+  function same(a, b) { return KEYS.every(function (k) { return a[k] === b[k]; }); }
+  function isSaved() { return favs.some(function (f) { return same(f, cur); }); }
+  function updateSaveButton() {
+    var s = isSaved();
+    $('save-txt').textContent = s ? 'Gemerkt' : 'Merken';
+    $('save').className = 'btn' + (s ? ' saved' : '');
+    sprite($('heart'), s ? HEART_FULL : HEART_OUT, { r: RED, b: BONE }, 3);
+  }
+  function renderFavs() {
+    var ul = $('favs');
+    ul.innerHTML = '';
+    $('favs-empty').hidden = favs.length > 0;
+    favs.forEach(function (f, i) {
+      var li = document.createElement('li');
+      var load = document.createElement('button'); load.type = 'button'; load.className = 'load';
+      var b = document.createElement('b'); b.textContent = f.main;
+      var sp = document.createElement('span'); sp.textContent = f.second + ' · ' + f.format;
+      load.appendChild(b); load.appendChild(sp);
+      load.addEventListener('click', function () {
+        KEYS.forEach(function (k) { cur[k] = f[k]; });
+        newIdea(); render();
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      });
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'del';
+      del.textContent = 'X'; del.setAttribute('aria-label', f.main + ' entfernen');
+      del.addEventListener('click', function () { favs.splice(i, 1); storeFavs(); renderFavs(); updateSaveButton(); });
+      li.appendChild(load); li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---------- Sheet ---------- */
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function buildSheet() {
+    var pool = shuffle(DATA.main.slice()), seconds = shuffle(DATA.second.slice());
+    sheetItems = pool.slice(0, 6).map(function (m, n) { return { main: m, second: seconds[n] }; });
+    var box = $('sheet');
+    box.innerHTML = '';
+    sheetItems.forEach(function (it) {
+      var btn = document.createElement('button'); btn.type = 'button';
+      var m = document.createElement('span'); m.className = 'm'; m.textContent = it.main;
+      var s = document.createElement('span'); s.className = 's'; s.textContent = 'Dazu: ' + it.second;
+      btn.appendChild(m); btn.appendChild(s);
+      btn.addEventListener('click', function () {
+        cur.main = it.main; cur.second = it.second;
+        newIdea(); render();
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+      });
+      box.appendChild(btn);
+    });
+    $('sheet-section').hidden = false;
+  }
+
+  /* ---------- Start ---------- */
+  sprite($('skull'), SKULL, { b: BONE, k: INK }, 6);
+  Array.prototype.forEach.call(document.querySelectorAll('.gem'), function (cv) { sprite(cv, GEM, { k: INK, c: '#4ff0d8', w: '#ffffff', g: '#2b8f86' }, 3); });
+  drawDie(20);
+  buildCard();
+  loadFavs();
+  newIdea();
+  render();
+  renderFavs();
+
+  $('roll').addEventListener('click', roll);
+  $('die-btn').addEventListener('click', roll);
+  $('copy').addEventListener('click', function () { copyText(lines(cur)); });
+  $('save').addEventListener('click', function () {
+    if (isSaved()) {
+      favs = favs.filter(function (f) { return !same(f, cur); });
+      setStatus('Entfernt.');
+    } else {
+      var copy = {}; KEYS.forEach(function (k) { copy[k] = cur[k]; });
+      favs.unshift(copy);
+      setStatus('Gemerkt.');
+    }
+    storeFavs(); renderFavs(); updateSaveButton();
+  });
+  $('sheet-btn').addEventListener('click', function () {
+    buildSheet();
+    $('sheet-section').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  });
+  $('sheet-copy').addEventListener('click', function () {
+    copyText(sheetItems.map(function (it) { return '- ' + it.main + ' (dazu: ' + it.second + ')'; }).join('\n'));
+  });
+
+  /* Offline-Modus, wenn die Seite auf einer echten Webadresse liegt */
+  try {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
